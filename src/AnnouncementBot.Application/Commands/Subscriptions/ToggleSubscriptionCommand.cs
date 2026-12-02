@@ -26,13 +26,16 @@ public class ToggleSubscriptionCommandHandler : IRequestHandler<ToggleSubscripti
 
     public async Task<bool> Handle(ToggleSubscriptionCommand request, CancellationToken ct)
     {
+        // Наличие подписки определяет ветку: toggle не должен создавать дубликат
         var subscription = await _unitOfWork.Subscriptions
             .GetByUserAndCategoryAsync(request.UserId, request.CategoryId, ct);
 
         if (subscription is not null)
         {
             await _unitOfWork.Subscriptions.DeleteAsync(subscription, ct);
+            // Ветки взаимоисключающие, поэтому SaveChanges в каждой из них всё равно выполняется один раз
             await _unitOfWork.SaveChangesAsync(ct);
+            // Возвращаем новое состояние, чтобы AuditLogBehavior записал конкретное событие подписки или отписки
             return false;
         }
 

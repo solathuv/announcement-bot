@@ -25,6 +25,7 @@ public class RemoveTemplateCommandHandler : IRequestHandler<RemoveTemplateComman
 
     public async Task<Unit> Handle(RemoveTemplateCommand request, CancellationToken ct)
     {
+        // Существование проверяем заранее, чтобы вернуть понятную ошибку вместо молчаливого удаления
         var template = await _unitOfWork.Templates.GetByIdAsync(request.TemplateId, ct);
 
         if (template is null)

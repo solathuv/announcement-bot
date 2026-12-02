@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.AdminRequests;
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using User = AnnouncementBot.Domain.Entities.User;
@@ -32,6 +33,7 @@ public class AdminRequestState : IConversationState
         _userId = userId;
         _stateStorage = stateStorage;
         _scopeFactory = scopeFactory;
+        // Переназначение начинается с выбора пользователя, остальные типы заявок — сразу с причины
         _step = requestType == AdminRequestType.Reassignment ? Step.WaitingTarget : Step.WaitingReason;
     }
 
@@ -64,6 +66,7 @@ public class AdminRequestState : IConversationState
         if (long.TryParse(input, out var targetIdParsed))
             targetUser = await unitOfWork.Users.GetByIdAsync(targetIdParsed, ct);
         else
+            // Поддерживаются оба формата, чтобы админ мог указать пользователя так, как ему удобнее
             targetUser = await unitOfWork.Users.GetByUsernameAsync(input.TrimStart('@'), ct);
 
         if (targetUser is null)
@@ -93,11 +96,12 @@ public class AdminRequestState : IConversationState
         _targetId = targetUser.Id;
         _step = Step.WaitingReason;
 
+        // Переход к следующему шагу без создания нового состояния сохраняет уже выбранного пользователя
         var label = targetUser.UserName is not null ? $"@{targetUser.UserName}" : $"ID {targetUser.Id}";
 
         await bot.SendMessage(
             chatId,
-            $"👤 Целевой пользователь: <b>{label}</b>\n\nТеперь введите причину переназначения:\n\nДля отмены введите /cancel",
+            $"👤 Целевой пользователь: <b>{HtmlText.Escape(label)}</b>\n\nТеперь введите причину переназначения:\n\nДля отмены введите /cancel",
             parseMode: ParseMode.Html,
             cancellationToken: ct);
     }

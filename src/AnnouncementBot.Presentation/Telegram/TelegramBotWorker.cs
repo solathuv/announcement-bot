@@ -37,6 +37,8 @@ public class TelegramBotWorker : BackgroundService
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
+        // Готовность проверяется до base.StartAsync: ExecuteAsync не должен начать поллинг
+        // раньше, чем поднимется база и появится связь с Telegram
         bool isDbReady = false;
         bool isTelegramReady = false;
 
@@ -59,6 +61,8 @@ public class TelegramBotWorker : BackgroundService
                     {
                         _logger.LogInformation("[БАЗА ДАННЫХ] Подключение к базе данных успешно установлено.");
 
+                        // Супер-админ восстанавливается при каждом старте: конфиг — источник истины,
+                        // иначе после потери данных бот останется без единственной роли с полными правами
                         await EnsureSuperAdminAsync(scope, cancellationToken);
                         isDbReady = true;
                     }
@@ -102,6 +106,8 @@ public class TelegramBotWorker : BackgroundService
             }
             catch (OperationCanceledException)
             {
+                // Отмена приходит при остановке хоста — просим приложение завершиться штатно,
+                // не дожидаясь следующего круга ожидания
                 _logger.LogWarning("[ИНИЦИАЛИЗАЦИЯ] Процесс проверки ресурсов был прерван отменой приложения.");
                 _appLifetime.StopApplication();
                 return;
@@ -140,9 +146,14 @@ public class TelegramBotWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Long polling выбран вместо webhook: не нужен публичный HTTPS-эндпоинт,
+        // бот сам вытягивает обновления исходящими запросами
         var receiverOptions = new ReceiverOptions
         {
+            // Обрабатываем только нужные типы апдейтов, остальные отбрасываются на стороне Telegram —
+            // это экономит трафик и избавляет от лишних веток в UpdateHandler
             AllowedUpdates = new[] { UpdateType.Message, UpdateType.CallbackQuery },
+            // Накопленные за время простоя апдейты сбрасываются, чтобы бот не отвечал на устаревшие команды
             DropPendingUpdates = true
         };
 
@@ -159,11 +170,14 @@ public class TelegramBotWorker : BackgroundService
             }
             catch (OperationCanceledException)
             {
+                // Штатная остановка хоста: выходим из цикла без логирования ошибки
                 break;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "[ОШИБКА ПОЛЛИНГА] Критический сбой цикла Long Polling. Инициализация повторного подключения через 5 секунд...");
+                // ReceiveAsync завершается при сетевом сбое, поэтому цикл перезапускает его,
+                // выдерживая паузу, чтобы не долбить Telegram при недоступности сети
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }

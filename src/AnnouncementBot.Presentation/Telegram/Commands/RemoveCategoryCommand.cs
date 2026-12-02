@@ -24,6 +24,7 @@ public class RemoveCategoryCommand : IBotCommand
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // Удаление необратимо, поэтому команда только выбирает категорию, а подтверждение запрашивается отдельным шагом
         var categories = await unitOfWork.Categories.GetAllAsync(ct);
 
         if (!categories.Any())
@@ -32,6 +33,7 @@ public class RemoveCategoryCommand : IBotCommand
             return;
         }
 
+        // Префикс cat_del_sel: не удаляет сразу — он открывает подтверждение в CategoryCallbackHandler
         var buttons = categories
             .Select(c => new[] { InlineKeyboardButton.WithCallbackData(c.Name, $"cat_del_sel:{c.Id}") })
             .ToList();

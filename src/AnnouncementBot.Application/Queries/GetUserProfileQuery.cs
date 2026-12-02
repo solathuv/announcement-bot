@@ -20,10 +20,12 @@ public class GetUserProfileQueryHandler : IRequestHandler<GetUserProfileQuery, U
     {
         var user = await _unitOfWork.Users.GetByIdAsync(request.UserId, ct);
         if (user is null)
+            // Профиль нельзя построить без пользователя, поэтому ошибка вместо пустого DTO
             throw new KeyNotFoundException($"Пользователь с ID {request.UserId} не найден.");
 
         var categoryNames = new List<string>();
 
+        // Для админа показываем доступные категории, для пользователя — подписки: это разные источники прав
         if (user.Role == UserRole.Admin)
         {
             var accesses = await _unitOfWork.AdminCategoryAccesses.GetByAdminIdAsync(request.UserId, ct);

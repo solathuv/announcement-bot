@@ -1,0 +1,85 @@
+name: announcement-bot
+
+x-environment: &environment
+  DOTNET_ENVIRONMENT: ${DOTNET_ENVIRONMENT:-Development}
+  BotConfiguration__Token: ${BOT_TOKEN:?set BOT_TOKEN in .env}
+  BotConfiguration__SenderInterval: ${SENDER_INTERVAL:-3}
+  SuperAdmin__UserId: ${SUPERADMIN_USER_ID:-0}
+  DatabaseConfiguration__Host: ${DB_HOST:-db}
+  DatabaseConfiguration__Port: ${DB_PORT:-5432}
+  DatabaseConfiguration__Database: ${DB_NAME:?set DB_NAME in .env}
+  DatabaseConfiguration__Username: ${DB_USER:?set DB_USER in .env}
+  DatabaseConfiguration__Password: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+  DatabaseConfiguration__SslMode: ${DB_SSL_MODE:-Prefer}
+  DatabaseConfiguration__ConnectionTimeoutSeconds: ${DB_CONNECTION_TIMEOUT:-15}
+  DatabaseConfiguration__CommandTimeoutSeconds: ${DB_COMMAND_TIMEOUT:-30}
+  DatabaseConfiguration__Pooling: ${DB_POOLING:-true}
+  DatabaseConfiguration__ApplyMigrationsOnStartup: "false"
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env}
+      POSTGRES_USER: ${DB_MIGRATOR_USER:?set DB_MIGRATOR_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    # Публикуем порт только на loopback (как в todo-api): из интернета и локальной сети БД недоступна.
+    ports:
+      - "127.0.0.1:${DB_EXPOSED_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrator:
+    build:
+      context: .
+      dockerfile: src/Dockerfile
+      target: migrator
+    image: announcement-bot-migrator
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *environment
+      # Миграции и создание роли выполняет владелец схемы, а не пользователь бота
+      DatabaseConfiguration__Username: ${DB_MIGRATOR_USER:?set DB_MIGRATOR_USER in .env}
+      DatabaseConfiguration__Password: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      PGUSER: ${DB_MIGRATOR_USER:?set DB_MIGRATOR_USER in .env}
+      PGPASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      PGHOST: ${DB_HOST:-db}
+      PGPORT: ${DB_PORT:-5432}
+      PGDATABASE: ${DB_NAME:?set DB_NAME in .env}
+      PGSSLMODE: ${DB_SSL_MODE:-Prefer}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env}
+      DB_USER: ${DB_USER:?set DB_USER in .env}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in .env}
+    command: ["--migrate"]
+    restart: "no"
+
+  bot:
+    build:
+      context: .
+      dockerfile: src/Dockerfile
+      target: runtime
+    image: announcement-bot
+    depends_on:
+      db:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    environment: *environment
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+volumes:
+  pgdata:

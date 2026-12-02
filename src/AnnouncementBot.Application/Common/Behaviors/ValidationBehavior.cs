@@ -15,10 +15,12 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
+        // Валидация в pipeline, чтобы handler не смешивал проверку формата с бизнес-логикой
         if (_validators.Any())
         {
             var context = new ValidationContext<TRequest>(request);
 
+            // Все валидаторы запускаются параллельно, чтобы вернуть сразу все ошибки, а не первую
             var validationResults = await Task.WhenAll(
                 _validators.Select(v => v.ValidateAsync(context, ct))
             );
@@ -30,6 +32,7 @@ public class ValidationBehavior<TRequest, TResponse> : IPipelineBehavior<TReques
 
             if (failures.Count > 0)
             {
+                // Исключение прерывает pipeline: handler и аудит не выполняются, невалидный запрос не оставит следов
                 throw new ValidationException(failures);
             }
         }

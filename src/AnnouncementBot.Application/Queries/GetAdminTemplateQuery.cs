@@ -18,6 +18,7 @@ public class GetAdminTemplateQueryHandler : IRequestHandler<GetAdminTemplateQuer
 
     public async Task<IReadOnlyList<TemplateDto>> Handle(GetAdminTemplateQuery request, CancellationToken ct)
     {
+        // Фильтрация по админу выполняется в репозитории, чтобы не тянуть все шаблоны в память
         var templates = await _unitOfWork.Templates.GetByAdminIdAsync(request.AdminId, ct);
 
         return templates.Select(t => new TemplateDto(t.Id, t.Name, t.Text)).ToList();

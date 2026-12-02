@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Domain.Enums;
@@ -34,7 +35,9 @@ public class ListAdminCommand : IBotCommand
 
         var lines = admins.Select((a, i) =>
         {
-            var username = a.UserName is not null ? $"@{a.UserName}" : $"<code>{a.Id}</code>";
+            // При скрытом username показываем ID: без него администратора не идентифицировать
+            var username = a.UserName is not null ? $"@{HtmlText.Escape(a.UserName)}" : $"<code>{a.Id}</code>";
+            // Короной помечаем SuperAdmin, чтобы отличать его от обычных администраторов
             var role = a.Role == UserRole.SuperAdmin ? " 👑" : "";
             return $"{i + 1}. {username}{role}";
         });

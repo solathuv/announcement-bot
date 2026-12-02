@@ -1,8 +1,11 @@
-using FluentValidation;
 using AnnouncementBot.Application.Commands.Users;
+using AnnouncementBot.Application.Common.Validation;
+using AnnouncementBot.Domain.Constraints;
+using FluentValidation;
 
 namespace AnnouncementBot.Application.Validators;
 
+// Имя необязательно, поэтому проверяем его только когда оно передано
 public class EnsureExistUserCommandValidator : AbstractValidator<EnsureUserExistsCommand>
 {
     public EnsureExistUserCommandValidator()
@@ -13,8 +16,9 @@ public class EnsureExistUserCommandValidator : AbstractValidator<EnsureUserExist
         When(x => x.UserName != null, () =>
         {
             RuleFor(x => x.UserName)
-                .NotEmpty().WithMessage("Имя пользователя не может быть пустым.")
-                .MaximumLength(200).WithMessage("Имя пользователя слишком длинное.");
+                .NotBlank().WithMessage("Имя пользователя не может быть пустым.")
+                .MaximumLength(FieldLimits.UserNameMaxLength)
+                .WithMessage($"Имя пользователя слишком длинное (макс. {FieldLimits.UserNameMaxLength} символов).");
         });
     }
 }

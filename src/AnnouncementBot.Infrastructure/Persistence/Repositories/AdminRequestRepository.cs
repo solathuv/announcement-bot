@@ -18,6 +18,7 @@ public class AdminRequestRepository : IAdminRequestRepository
         => await _context.AdminRequests.FirstOrDefaultAsync(a => a.Id == id, ct);
 
     public async Task<IReadOnlyList<AdminRequest>> GetPendingAsync(int limit = 30, CancellationToken ct = default)
+        // Сортировка от старых к новым и Take: очередь модерации не должна копить старые заявки и грузить память целиком
         => await _context.AdminRequests
             .Where(a => a.Status == AdminRequestStatus.Pending)
             .OrderBy(a => a.CreatedAt)
@@ -25,6 +26,7 @@ public class AdminRequestRepository : IAdminRequestRepository
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<AdminRequest>> GetByRequesterIdAsync(long requesterId, CancellationToken ct = default)
+        // По requesterId строится история заявок конкретного пользователя, чтобы не показывать чужие
         => await _context.AdminRequests
             .Where(a => a.RequesterId == requesterId)
             .ToListAsync(ct);

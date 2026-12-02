@@ -14,11 +14,13 @@ public class AdminCategoryAccessRepository : IAdminCategoryAccessRepository
     }
 
     public async Task<IReadOnlyList<AdminCategoryAccess>> GetByAdminIdAsync(long adminId, CancellationToken ct = default)
+        // Загружается весь набор прав админа сразу: проверка доступа идёт в памяти и не делает запрос на каждую категорию
         => await _context.AdminCategoryAccesses
             .Where(a => a.AdminId == adminId)
             .ToListAsync(ct);
 
     public async Task<bool> ExistsAsync(long adminId, Guid categoryId, CancellationToken ct = default)
+        // Проверка существования без загрузки строки: используется перед выдачей доступа, чтобы не плодить дубликаты
         => await _context.AdminCategoryAccesses
             .AnyAsync(a => a.AdminId == adminId && a.CategoryId == categoryId, ct);
 

@@ -2,6 +2,7 @@
 
 namespace AnnouncementBot.Application.DTOs;
 
+// Плоская проекция заявки без навигационных свойств, чтобы не тянуть граф сущностей
 public record PendingRequestDto(
     Guid Id,
     long RequesterId,

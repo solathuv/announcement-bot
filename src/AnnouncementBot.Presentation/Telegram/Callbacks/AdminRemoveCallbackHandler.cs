@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.Users;
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Presentation.Telegram.Callbacks.Interfaces;
@@ -14,12 +15,17 @@ namespace AnnouncementBot.Presentation.Telegram.Callbacks;
 public class AdminRemoveCallbackHandler : ICallbackHandler
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly CallbackAuthorizationService _authorization;
 
-    public AdminRemoveCallbackHandler(IServiceScopeFactory scopeFactory)
+    public AdminRemoveCallbackHandler(
+        IServiceScopeFactory scopeFactory,
+        CallbackAuthorizationService authorization)
     {
         _scopeFactory = scopeFactory;
+        _authorization = authorization;
     }
 
+    // Действия по удалению администратора помечены префиксом adm_del_
     public bool CanHandle(string callbackData) =>
         callbackData.StartsWith("adm_del_sel:") ||
         callbackData.StartsWith("adm_del_yes:") ||
@@ -27,6 +33,10 @@ public class AdminRemoveCallbackHandler : ICallbackHandler
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Снимать администратора может только SuperAdmin, поэтому проверка роли идёт до любых изменений
+        if (!await _authorization.HasRoleAsync(bot, callbackQuery, UserRole.SuperAdmin, ct))
+            return;
+
         var data = callbackQuery.Data!;
         var superAdminId = callbackQuery.From.Id;
         var chatId = callbackQuery.Message!.Chat.Id;
@@ -47,7 +57,7 @@ public class AdminRemoveCallbackHandler : ICallbackHandler
                 return;
             }
 
-            var label = user.UserName is not null ? $"@{user.UserName}" : $"ID {user.Id}";
+            var label = user.UserName is not null ? $"@{HtmlText.Escape(user.UserName)}" : $"ID {user.Id}";
             var keyboard = new InlineKeyboardMarkup(new[]
             {
                 new[]

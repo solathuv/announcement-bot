@@ -1,4 +1,5 @@
 ﻿
+using AnnouncementBot.Domain.Constraints;
 using AnnouncementBot.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,10 +18,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .ValueGeneratedNever(); // ID приходит от Telegram, не генерируется БД
 
         builder.Property(u => u.UserName)
-            .HasMaxLength(32) // лимит Telegram на username
+            .HasMaxLength(FieldLimits.UserNameMaxLength) // лимит Telegram на username
             .IsRequired(false);
 
         builder.Property(u => u.Role)
+            // Роль — enum, в БД число: так фильтр администраторов в запросах остаётся простым и индексируемым
             .HasConversion<int>()
             .IsRequired();
 

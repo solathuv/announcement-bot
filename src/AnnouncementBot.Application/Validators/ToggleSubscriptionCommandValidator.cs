@@ -3,6 +3,7 @@ using AnnouncementBot.Application.Commands.Subscriptions;
 
 namespace AnnouncementBot.Application.Validators;
 
+// Проверяем только идентификаторы: наличие категории и подписки решает handler
 public class ToggleSubscriptionCommandValidator : AbstractValidator<ToggleSubscriptionCommand>
 {
     public ToggleSubscriptionCommandValidator()

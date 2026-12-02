@@ -18,6 +18,7 @@ public class GetAnnouncementsQueryHandler : IRequestHandler<GetAnnouncementsQuer
 
     public async Task<IReadOnlyList<AnnouncementDto>> Handle(GetAnnouncementsQuery request, CancellationToken ct)
     {
+        // Набор объявлений зависит от роли: супер-админ видит все, админ — свои категории, пользователь — подписки
         var announcements = request.Role switch
         {
             UserRole.SuperAdmin => await _unitOfWork.Announcements.GetAllAsync(ct),
@@ -29,6 +30,7 @@ public class GetAnnouncementsQueryHandler : IRequestHandler<GetAnnouncementsQuer
 
         foreach (var a in announcements)
         {
+            // Категория могла быть удалена, поэтому имя подставляем заглушкой вместо падения
             var categoryName = "Удалённая категория";
             if (a.CategoryId.HasValue)
             {
@@ -40,12 +42,14 @@ public class GetAnnouncementsQueryHandler : IRequestHandler<GetAnnouncementsQuer
             result.Add(new AnnouncementDto(a.Id, a.Text, categoryName, a.CreatedAt));
         }
 
+        // Сортировка в памяти, потому что объявления собираются из нескольких запросов по подпискам
         return result.OrderByDescending(a => a.CreatedAt).ToList();
     }
 
     private async Task<IReadOnlyList<Domain.Entities.Announcement>> GetUserAnnouncementsAsync(long userId, CancellationToken ct)
     {
         var subscriptions = await _unitOfWork.Subscriptions.GetByUserIdAsync(userId, ct);
+        // Для пользователя объединяем объявления по всем его подпискам
         var result = new List<Domain.Entities.Announcement>();
 
         foreach (var sub in subscriptions)

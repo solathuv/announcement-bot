@@ -1,0 +1,6 @@
+* text=auto
+
+# Shell-скрипты и SQL выполняются в Linux-контейнерах: CRLF ломает их
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf

@@ -1,4 +1,6 @@
 using AnnouncementBot.Application.Commands.Templates;
+using AnnouncementBot.Application.Common;
+using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Presentation.Telegram.Callbacks.Interfaces;
 using AnnouncementBot.Presentation.Telegram.FSM;
@@ -16,13 +18,19 @@ public class TemplateCallbackHandler : ICallbackHandler
 {
     private readonly ConversationStateStorage _stateStorage;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly CallbackAuthorizationService _authorization;
 
-    public TemplateCallbackHandler(ConversationStateStorage stateStorage, IServiceScopeFactory scopeFactory)
+    public TemplateCallbackHandler(
+        ConversationStateStorage stateStorage,
+        IServiceScopeFactory scopeFactory,
+        CallbackAuthorizationService authorization)
     {
         _stateStorage = stateStorage;
         _scopeFactory = scopeFactory;
+        _authorization = authorization;
     }
 
+    // Все действия с шаблонами начинаются с tpl_, поэтому обработчик забирает их по префиксу
     public bool CanHandle(string callbackData) =>
         callbackData.StartsWith("tpl_upd:") ||
         callbackData.StartsWith("tpl_del_sel:") ||
@@ -31,6 +39,10 @@ public class TemplateCallbackHandler : ICallbackHandler
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Шаблоны доступны Admin и выше: сравнение >= в проверке пропускает и SuperAdmin
+        if (!await _authorization.HasRoleAsync(bot, callbackQuery, UserRole.Admin, ct))
+            return;
+
         var data = callbackQuery.Data!;
         var userId = callbackQuery.From.Id;
         var chatId = callbackQuery.Message!.Chat.Id;
@@ -80,7 +92,7 @@ public class TemplateCallbackHandler : ICallbackHandler
             await bot.EditMessageText(
                 chatId,
                 messageId,
-                $"🗑 Удалить шаблон <b>\"{template.Name}\"</b>?",
+                $"🗑 Удалить шаблон <b>\"{HtmlText.Escape(template.Name)}\"</b>?",
                 parseMode: ParseMode.Html,
                 replyMarkup: keyboard,
                 cancellationToken: ct);

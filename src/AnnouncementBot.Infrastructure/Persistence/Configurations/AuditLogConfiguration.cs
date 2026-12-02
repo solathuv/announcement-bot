@@ -1,4 +1,5 @@
-﻿using AnnouncementBot.Domain.Entities;
+﻿using AnnouncementBot.Domain.Constraints;
+using AnnouncementBot.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -13,18 +14,20 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.HasKey(a => a.Id);
 
         builder.Property(a => a.Action)
-            .HasMaxLength(100)
+            // Ограничения длины держат таблицу логов компактной и не дают случайно записать туда произвольный текст
+            .HasMaxLength(FieldLimits.AuditLogActionMaxLength)
             .IsRequired();
 
         builder.Property(a => a.EntityName)
-            .HasMaxLength(100)
+            .HasMaxLength(FieldLimits.AuditLogEntityNameMaxLength)
             .IsRequired();
 
         builder.Property(a => a.EntityId)
-            .HasMaxLength(100)
+            .HasMaxLength(FieldLimits.AuditLogEntityIdMaxLength)
             .IsRequired();
 
         builder.Property(a => a.Details)
+            .HasMaxLength(FieldLimits.AuditLogDetailsMaxLength)
             .IsRequired(false);
 
         builder.Property(a => a.CreatedAt)
@@ -33,6 +36,7 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.HasOne<User>()
             .WithMany(u => u.AuditLogs)
             .HasForeignKey(a => a.UserId)
+            // Логи аудита не должны исчезать вместе с пользователем — иначе пропадёт история действий
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

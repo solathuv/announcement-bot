@@ -1,8 +1,11 @@
-﻿using FluentValidation;
-using AnnouncementBot.Application.Commands.Templates;
+﻿using AnnouncementBot.Application.Commands.Templates;
+using AnnouncementBot.Application.Common.Validation;
+using AnnouncementBot.Domain.Constraints;
+using FluentValidation;
 
 namespace AnnouncementBot.Application.Validators;
 
+// Пустые поля означают «не обновлять», поэтому правила применяются только к переданным значениям
 public class UpdateTemplateCommandValidator : AbstractValidator<UpdateTemplateCommand>
 {
     public UpdateTemplateCommandValidator()
@@ -13,15 +16,17 @@ public class UpdateTemplateCommandValidator : AbstractValidator<UpdateTemplateCo
         When(x => x.NewName != null, () =>
         {
             RuleFor(x => x.NewName)
-                .NotEmpty().WithMessage("Новое имя шаблона не может быть пустым.")
-                .MaximumLength(150).WithMessage("Новое имя шаблона слишком длинное.");
+                .NotBlank().WithMessage("Новое имя шаблона не может быть пустым.")
+                .MaximumLength(FieldLimits.TemplateNameMaxLength)
+                .WithMessage($"Новое имя шаблона слишком длинное (макс. {FieldLimits.TemplateNameMaxLength} символов).");
         });
 
         When(x => x.NewText != null, () =>
         {
             RuleFor(x => x.NewText)
-                .NotEmpty().WithMessage("Новый текст шаблона не может быть пустым.")
-                .MaximumLength(4000).WithMessage("Новый текст шаблона слишком длинный.");
+                .NotBlank().WithMessage("Новый текст шаблона не может быть пустым.")
+                .MaximumLength(FieldLimits.TemplateTextMaxLength)
+                .WithMessage($"Новый текст шаблона слишком длинный (макс. {FieldLimits.TemplateTextMaxLength} символов).");
         });
     }
 }

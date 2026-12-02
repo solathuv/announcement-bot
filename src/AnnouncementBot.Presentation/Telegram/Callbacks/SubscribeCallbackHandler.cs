@@ -18,11 +18,14 @@ public class SubscribeCallbackHandler : ICallbackHandler
         _serviceProvider = serviceProvider;
     }
 
+    // Формат subscribe:{categoryId}; по префиксу роутер выбирает этот обработчик
     public bool CanHandle(string callbackData) => callbackData.StartsWith("subscribe:");
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Обработчик доступен всем ролям: подписка не требует прав, поэтому CallbackAuthorizationService здесь не нужен
         var parts = callbackQuery.Data!.Split(':');
+        // Некорректные данные — отвечаем пользователю, иначе кнопка останется без реакции
         if (parts.Length < 2 || !Guid.TryParse(parts[1], out var categoryId))
         {
             await bot.AnswerCallbackQuery(callbackQuery.Id, "❌ Данные некорректны.", cancellationToken: ct);

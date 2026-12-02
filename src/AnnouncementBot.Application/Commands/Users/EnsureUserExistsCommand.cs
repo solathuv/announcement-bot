@@ -14,6 +14,7 @@ public record EnsureUserExistsCommand(long UserId, string? UserName)
     public string? Details => $"UserName: {UserName}";
     public string GetEntityId() => UserId.ToString();
 
+    // Аудит только при реальном создании: обновление имени не является регистрацией
     public bool ShouldAudit(object? result) => result is true;
 }
 
@@ -40,6 +41,7 @@ public class EnsureUserExistsCommandHandler : IRequestHandler<EnsureUserExistsCo
 
         if (user.UserName != request.UserName)
         {
+            // Имя синхронизируем молча: это техническое обновление данных из Telegram, а не действие пользователя
             user.UpdateUserName(request.UserName);
             await _unitOfWork.Users.UpdateAsync(user, ct);
             await _unitOfWork.SaveChangesAsync(ct);

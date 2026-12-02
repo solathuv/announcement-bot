@@ -11,9 +11,13 @@ namespace AnnouncementBot.Infrastructure.Persistence.Configurations
             builder.ToTable("Subscriptions");
 
             builder.HasKey(a => new { a.UserId, a.CategoryId });
+            // Одна подписка на пару пользователь-категория: дубликат невозможен без нарушения первичного ключа
 
             builder.Property(a => a.SubscribedAt)
                 .IsRequired();
+
+            // Рассылка выбирает подписчиков по категории, поэтому CategoryId нужен отдельный индекс.
+            builder.HasIndex(a => a.CategoryId);
 
             builder.HasOne<User>()
                 .WithMany(u => u.Subscriptions)

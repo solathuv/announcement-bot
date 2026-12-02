@@ -26,6 +26,7 @@ public class RemoveTemplateCommand : IBotCommand
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // Удалять можно только собственные шаблоны, поэтому выборка идёт по ID администратора
         var templates = await unitOfWork.Templates.GetByAdminIdAsync(userId, ct);
 
         if (!templates.Any())
@@ -34,6 +35,7 @@ public class RemoveTemplateCommand : IBotCommand
             return;
         }
 
+        // Префикс tpl_del_sel только выбирает шаблон — подтверждение запрашивается в TemplateCallbackHandler
         var buttons = templates
             .Select(t => new[] { InlineKeyboardButton.WithCallbackData(t.Name, $"tpl_del_sel:{t.Id}") })
             .ToList();

@@ -5,6 +5,7 @@ namespace AnnouncementBot.Infrastructure.Persistence;
 
 public class AppDbContext : DbContext
 {
+    // Свойства-точки входа для репозиториев: Set<T>() берёт метаданные из модели и не дублирует состояние контекста
     public DbSet<User> Users => Set<User>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<AdminCategoryAccess> AdminCategoryAccesses => Set<AdminCategoryAccess>();
@@ -19,6 +20,7 @@ public class AppDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // Конфигурации подхватываются из сборки, поэтому новая IEntityTypeConfiguration начинает работать без правки этого класса
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         base.OnModelCreating(modelBuilder);
     }

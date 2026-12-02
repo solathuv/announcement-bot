@@ -1,5 +1,6 @@
 ﻿using System.Text.RegularExpressions;
 using AnnouncementBot.Application.Commands.Announcements;
+using AnnouncementBot.Application.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
@@ -31,6 +32,7 @@ public class FillTemplateState : IConversationState
 
         _remainingPlaceholders = PlaceholderRegex.Matches(templateText)
             .Select(m => m.Groups[1].Value)
+            // Уникальные переменные спрашиваются один раз, даже если встречаются в тексте несколько раз
             .Distinct()
             .ToList();
     }
@@ -48,6 +50,8 @@ public class FillTemplateState : IConversationState
 
         if (_isWaitingForConfirmation)
         {
+            // После предпросмотра решение принимается только кнопками:
+            // текстовый ввод уже не должен попадать в подстановку переменных
             await bot.SendMessage(chatId, "⚠️ Используйте инлайн-кнопки под сообщением для подтверждения или отмены.", cancellationToken: ct);
             return;
         }
@@ -55,6 +59,8 @@ public class FillTemplateState : IConversationState
         var currentPlaceholder = _remainingPlaceholders[0];
         _filledValues[currentPlaceholder] = text;
         _remainingPlaceholders.RemoveAt(0);
+        // Очередь двигается сразу после каждого ответа: следующее сообщение пользователя
+        // попадёт уже в следующую переменную
         await AdvanceDialogueAsync(bot, chatId, message.From!.Id, ct);
     }
 
@@ -65,12 +71,13 @@ public class FillTemplateState : IConversationState
             var nextPlaceholder = _remainingPlaceholders[0];
             await bot.SendMessage(
                 chatId: chatId,
-                text: $"📝 Введите значение для переменной: <b>{{{nextPlaceholder}}}</b>\n\nДля отмены введите /cancel",
+                text: $"📝 Введите значение для переменной: <b>{{{HtmlText.Escape(nextPlaceholder)}}}</b>\n\nДля отмены введите /cancel",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
             return;
         }
 
+        // Все переменные заполнены — показываем предпросмотр, чтобы объявление не ушло с ошибкой
         _isWaitingForConfirmation = true;
         string finalizedText = BuildFinalText();
 
@@ -85,7 +92,7 @@ public class FillTemplateState : IConversationState
 
         await bot.SendMessage(
             chatId: chatId,
-            text: $"🔍 <b>Предпросмотр объявления:</b>\n\n{finalizedText}\n\nВы подтверждаете отправку?",
+            text: $"🔍 <b>Предпросмотр объявления:</b>\n\n{HtmlText.Escape(finalizedText)}\n\nВы подтверждаете отправку?",
             parseMode: ParseMode.Html,
             replyMarkup: inlineKeyboard,
             cancellationToken: ct);
@@ -93,6 +100,8 @@ public class FillTemplateState : IConversationState
 
     public async Task HandleConfirmationAsync(ITelegramBotClient bot, string decision, long userId, CancellationToken ct)
     {
+        // Состояние не удаляет себя само: очистку делает callback-обработчик после возврата,
+        // иначе при ошибке отправки пользователь остался бы без возможности повторить
         if (decision == "yes")
         {
             string finalizedText = BuildFinalText();

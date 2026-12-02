@@ -1,4 +1,5 @@
-﻿using AnnouncementBot.Domain.Entities;
+﻿using AnnouncementBot.Domain.Constraints;
+using AnnouncementBot.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -14,10 +15,11 @@ namespace AnnouncementBot.Infrastructure.Persistence.Configurations
 
             builder.Property(t => t.Name)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(FieldLimits.TemplateNameMaxLength);
 
             builder.Property(t => t.Text)
-                .IsRequired();
+                .IsRequired()
+                .HasMaxLength(FieldLimits.TemplateTextMaxLength);
 
             builder.Property(t => t.CreatedAt)
                 .IsRequired();
@@ -28,6 +30,7 @@ namespace AnnouncementBot.Infrastructure.Persistence.Configurations
             builder.HasOne<User>()
                 .WithMany(u => u.Templates)
                 .HasForeignKey(t => t.CreatedById)
+                // Шаблон принадлежит автору, но удаление пользователя с шаблонами запрещено, чтобы не терять заготовки
                 .OnDelete(DeleteBehavior.Restrict);
 
         }

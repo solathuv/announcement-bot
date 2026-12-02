@@ -18,9 +18,11 @@ public class CategoryRepository : ICategoryRepository
         => await _context.Categories.FirstOrDefaultAsync(c => c.Id == id, ct);
 
     public async Task<Category?> GetByNameAsync(string name, CancellationToken ct = default)
+        // Поиск по имени опирается на уникальный индекс и используется как проверка перед созданием категории
         => await _context.Categories.FirstOrDefaultAsync(c => c.Name == name, ct);
 
     public async Task<bool> ExistsAsync(string name, CancellationToken ct = default)
+        // AnyAsync дешевле загрузки сущности: нужен только факт наличия имени
         => await _context.Categories.AnyAsync(c => c.Name == name, ct);
 
     public async Task<IReadOnlyList<Category>> GetAllAsync(CancellationToken ct = default)

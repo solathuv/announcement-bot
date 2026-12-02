@@ -18,6 +18,7 @@ public class GetAllCategoriesQueryHandler : IRequestHandler<GetAllCategoriesQuer
     public async Task<IReadOnlyList<AdminCategoryDto>> Handle(GetAllCategoriesQuery request, CancellationToken ct)
     {
         var categories = await _unitOfWork.Categories.GetAllAsync(ct);
+        // Проекция в DTO отделяет контракт чтения от структуры сущности
         return categories.Select(c => new AdminCategoryDto(c.Id, c.Name)).ToList();
     }
 }

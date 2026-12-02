@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
 using AnnouncementBot.Application.Queries;
 using MediatR;
@@ -27,6 +28,7 @@ public class ListTemplateCommand : IBotCommand
         using var scope = _serviceProvider.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
+        // Запрос через MediatR, чтобы фильтрацию по администратору выполнял Application-слой, а не Presentation
         var templates = await mediator.Send(new GetAdminTemplateQuery(userId), ct);
 
         if (!templates.Any())
@@ -45,6 +47,7 @@ public class ListTemplateCommand : IBotCommand
             parseMode: ParseMode.Html,
             cancellationToken: ct);
 
+        // Каждый шаблон отдельным сообщением, иначе у всех кнопок удаления был бы один messageId
         foreach (var t in templates)
         {
             var keyboard = new InlineKeyboardMarkup(new[]
@@ -57,7 +60,7 @@ public class ListTemplateCommand : IBotCommand
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"✨ <b>{t.Name}</b>\n\n<code>{t.Text}</code>",
+                $"✨ <b>{HtmlText.Escape(t.Name)}</b>\n\n<code>{HtmlText.Escape(t.Text)}</code>",
                 parseMode: ParseMode.Html,
                 replyMarkup: keyboard,
                 cancellationToken: ct);

@@ -27,6 +27,7 @@ public class UpdateCategoryCommand : IBotCommand
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // SuperAdmin управляет всеми категориями, поэтому фильтровать по доступам здесь не нужно
         var categories = await unitOfWork.Categories.GetAllAsync(ct);
 
         if (!categories.Any())
@@ -35,6 +36,7 @@ public class UpdateCategoryCommand : IBotCommand
             return;
         }
 
+        // Формат cat_upd:{categoryId} связывает кнопку с CategoryCallbackHandler
         var buttons = categories
             .Select(c => new[] { InlineKeyboardButton.WithCallbackData(c.Name, $"cat_upd:{c.Id}") })
             .ToList();

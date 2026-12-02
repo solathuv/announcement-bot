@@ -43,6 +43,7 @@ public class CreateAnnouncementCommandHandler : IRequestHandler<CreateAnnounceme
 
         if (subscriptions.Any())
         {
+            // Статусы создаются заранее как outbox: воркер рассылки подхватит Pending-записи и не потеряет получателей при сбое
             // 3. Формируем список статусов доставки в состоянии Pending
             var deliveryStatuses = subscriptions.Select(sub =>
                 new DeliveryStatus(announcement.Id, sub.UserId)
@@ -54,6 +55,7 @@ public class CreateAnnouncementCommandHandler : IRequestHandler<CreateAnnounceme
             await _unitOfWork.DeliveryStatuses.AddRangeAsync(deliveryStatuses, ct);
         }
 
+        // Один SaveChanges фиксирует объявление и статусы вместе: иначе объявление останется без доставок
         // 5. Коммитим всю транзакцию целиком (и объявление, и все статусы)
         await _unitOfWork.SaveChangesAsync(ct);
 

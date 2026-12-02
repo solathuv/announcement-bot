@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
 using AnnouncementBot.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,8 +32,9 @@ public class ListCategoryCommand : IBotCommand
             return;
         }
 
+        // Нумерация облегчает переписку: на пункт можно сослаться по номеру
         var text = "📂 <b>Список категорий:</b>\n\n" +
-                   string.Join("\n", categories.Select((c, i) => $"{i + 1}. {c.Name}"));
+                   string.Join("\n", categories.Select((c, i) => $"{i + 1}. {HtmlText.Escape(c.Name)}"));
 
         await bot.SendMessage(
             message.Chat.Id,

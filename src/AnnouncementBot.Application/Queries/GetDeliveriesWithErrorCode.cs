@@ -18,6 +18,7 @@ public class GetDeliveriesWithErrorCodeQueryHandler : IRequestHandler<GetDeliver
 
     public async Task<IReadOnlyList<DeliveryDto>> Handle(GetDeliveriesWithErrorCodeQuery request, CancellationToken ct)
     {
+        // Enum приводится к int, потому что репозиторий фильтрует по числовому коду ошибки
         var deliveries = await _unitOfWork.DeliveryStatuses.GetWithErrorCodeAsync((int)request.ErrorStatus);
 
         return deliveries

@@ -21,6 +21,7 @@ public class UnitOfWork : IUnitOfWork
     {
         _context = context;
 
+        // Репозитории — дешёвые обёртки над контекстом, их можно создать сразу: все они работают с одним change tracker
         Users = new UserRepository(context);
         Categories = new CategoryRepository(context);
         AdminCategoryAccesses = new AdminCategoryAccessRepository(context);
@@ -33,5 +34,6 @@ public class UnitOfWork : IUnitOfWork
     }
 
     public async Task<int> SaveChangesAsync(CancellationToken ct = default)
+        // Единственная точка фиксации изменений: репозитории только ставят сущности в трекер, коммит делает UnitOfWork
         => await _context.SaveChangesAsync(ct);
 }

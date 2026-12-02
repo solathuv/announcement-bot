@@ -38,10 +38,12 @@ public class HandleAdminRequestCommandHandler : IRequestHandler<HandleAdminReque
             throw new KeyNotFoundException($"Заявка с ID {request.RequestId} не найдена.");
 
         if (adminRequest.Status != AdminRequestStatus.Pending)
+            // Повторная обработка запрещена: иначе роли и доступы изменятся дважды
             throw new InvalidOperationException("Эта заявка уже была обработана.");
 
         if (request.IsApproved)
         {
+            // Assignment выдаёт доступ к категории, Reassignment передаёт все категории текущего админа другому
             if (adminRequest.Type == AdminRequestType.Assignment)
             {
                 if (string.IsNullOrWhiteSpace(request.CategoryName))
@@ -50,10 +52,12 @@ public class HandleAdminRequestCommandHandler : IRequestHandler<HandleAdminReque
                 var category = await _unitOfWork.Categories.GetByNameAsync(request.CategoryName, ct);
                 if (category is null)
                 {
+                    // Категория создаётся по требованию, чтобы одобрение не падало на новом имени
                     category = new Category(request.CategoryName, request.SuperAdminId);
                     await _unitOfWork.Categories.AddAsync(category, ct);
                 }
 
+                // Проверка защищает от дубликатов доступа при повторном одобрении
                 var accessExists = await _unitOfWork.AdminCategoryAccesses.ExistsAsync(adminRequest.RequesterId, category.Id, ct);
                 if (!accessExists)
                 {
@@ -109,6 +113,7 @@ public class HandleAdminRequestCommandHandler : IRequestHandler<HandleAdminReque
             adminRequest.Reject(request.SuperAdminId);
         }
 
+        // Все изменения — доступы, роли и статус заявки — фиксируются одним SaveChanges, чтобы одобрение было атомарным
         await _unitOfWork.AdminRequests.UpdateAsync(adminRequest, ct);
         await _unitOfWork.SaveChangesAsync(ct);
 

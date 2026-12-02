@@ -13,6 +13,7 @@ public class DeliveryStatusConfiguration : IEntityTypeConfiguration<DeliveryStat
         builder.HasKey(d => d.Id);
 
         builder.Property(d => d.Status)
+            // Статус доставки — enum в коде, но число в БД: так фильтры воркера по Pending/Failed работают по индексу
             .HasConversion<int>()
             .IsRequired();
 
@@ -30,14 +31,25 @@ public class DeliveryStatusConfiguration : IEntityTypeConfiguration<DeliveryStat
         builder.Property(d => d.SentAt)
             .IsRequired(false);
 
+        builder.Property(d => d.LockToken)
+            .IsRequired(false);
+
+        builder.Property(d => d.LockedUntil)
+            .IsRequired(false);
+
+        // Индекс обслуживает выборку очереди: статус, лимит попыток и проверка истёкшей аренды
+        builder.HasIndex(d => new { d.Status, d.RetryCount, d.LockedUntil });
+
         builder.HasOne<Announcement>()
             .WithMany(a => a.DeliveryStatuses)
             .HasForeignKey(d => d.AnnouncementId)
+            // Записи о доставке не нужны без самого объявления, поэтому чистятся каскадом вместе с ним
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne<User>()
             .WithMany(u => u.DeliveryStatuses)
             .HasForeignKey(d => d.UserId)
+            // Удаление получателя делает доставку бессмысленной, каскад избавляет от «висящих» строк
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

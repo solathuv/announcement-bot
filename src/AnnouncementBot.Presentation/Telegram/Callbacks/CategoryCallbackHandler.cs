@@ -1,4 +1,6 @@
 using AnnouncementBot.Application.Commands.Categories;
+using AnnouncementBot.Application.Common;
+using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Presentation.Telegram.Callbacks.Interfaces;
 using AnnouncementBot.Presentation.Telegram.FSM;
@@ -16,13 +18,19 @@ public class CategoryCallbackHandler : ICallbackHandler
 {
     private readonly ConversationStateStorage _stateStorage;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly CallbackAuthorizationService _authorization;
 
-    public CategoryCallbackHandler(ConversationStateStorage stateStorage, IServiceScopeFactory scopeFactory)
+    public CategoryCallbackHandler(
+        ConversationStateStorage stateStorage,
+        IServiceScopeFactory scopeFactory,
+        CallbackAuthorizationService authorization)
     {
         _stateStorage = stateStorage;
         _scopeFactory = scopeFactory;
+        _authorization = authorization;
     }
 
+    // Все действия категорий начинаются с cat_, поэтому обработчик забирает их по префиксу
     public bool CanHandle(string callbackData) =>
         callbackData.StartsWith("cat_upd:") ||
         callbackData.StartsWith("cat_del_sel:") ||
@@ -31,6 +39,10 @@ public class CategoryCallbackHandler : ICallbackHandler
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Категориями управляет только SuperAdmin: проверяем до разбора данных, чтобы callback нельзя было подделать в обход меню
+        if (!await _authorization.HasRoleAsync(bot, callbackQuery, UserRole.SuperAdmin, ct))
+            return;
+
         var data = callbackQuery.Data!;
         var userId = callbackQuery.From.Id;
         var chatId = callbackQuery.Message!.Chat.Id;
@@ -87,7 +99,7 @@ public class CategoryCallbackHandler : ICallbackHandler
             await bot.EditMessageText(
                 chatId,
                 messageId,
-                $"🗑 Удалить категорию <b>\"{category.Name}\"</b>?{subscriberLine}\n\n⚠️ Объявления этой категории потеряют к ней привязку.",
+                $"🗑 Удалить категорию <b>\"{HtmlText.Escape(category.Name)}\"</b>?{subscriberLine}\n\n⚠️ Объявления этой категории потеряют к ней привязку.",
                 parseMode: ParseMode.Html,
                 replyMarkup: keyboard,
                 cancellationToken: ct);
@@ -122,7 +134,7 @@ public class CategoryCallbackHandler : ICallbackHandler
 
                 await bot.SendMessage(
                     chatId,
-                    $"✅ Категория <b>\"{categoryName}\"</b> удалена. Уведомлено подписчиков: {subscriberIds.Count}.",
+                    $"✅ Категория <b>\"{HtmlText.Escape(categoryName)}\"</b> удалена. Уведомлено подписчиков: {subscriberIds.Count}.",
                     parseMode: ParseMode.Html,
                     cancellationToken: ct);
 
@@ -132,7 +144,7 @@ public class CategoryCallbackHandler : ICallbackHandler
                     {
                         await bot.SendMessage(
                             chatId: subscriberId,
-                            text: $"ℹ️ Категория <b>\"{categoryName}\"</b> была удалена. Вы автоматически отписаны.",
+                            text: $"ℹ️ Категория <b>\"{HtmlText.Escape(categoryName)}\"</b> была удалена. Вы автоматически отписаны.",
                             parseMode: ParseMode.Html,
                             cancellationToken: ct);
                     }

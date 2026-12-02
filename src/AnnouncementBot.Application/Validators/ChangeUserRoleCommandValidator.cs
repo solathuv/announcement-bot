@@ -3,6 +3,7 @@ using AnnouncementBot.Application.Commands.Users;
 
 namespace AnnouncementBot.Application.Validators;
 
+// IsInEnum отсекает значения вне enum, которые могут прийти из внешнего API
 public class ChangeUserRoleCommandValidator : AbstractValidator<ChangeUserRoleCommand>
 {
     public ChangeUserRoleCommandValidator()

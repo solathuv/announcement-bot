@@ -28,6 +28,7 @@ public class CancelCommand : IBotCommand
 
         ReplyKeyboardMarkup mainMenuKeyboard = ReplyKeyboards.GetMainKeyboard(user!.Role);
 
+        // Состояние FSM роутер очищает до вызова команды, поэтому здесь достаточно вернуть главное меню
         await bot.SendMessage(
             chatId: message.Chat.Id,
             text: "❌ Действие отменено. Вы вернулись в главное меню.",

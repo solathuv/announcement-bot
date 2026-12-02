@@ -26,6 +26,7 @@ public class AddCategoryCommandHandler : IRequestHandler<AddCategoryCommand, Gui
 
     public async Task<Guid> Handle(AddCategoryCommand request, CancellationToken ct)
     {
+        // Уникальность проверяется в handler: это бизнес-инвариант, а валидатор отвечает только за форму данных
         var exists = await _unitOfWork.Categories.ExistsAsync(request.Name, ct);
 
         if (exists)
@@ -34,6 +35,7 @@ public class AddCategoryCommandHandler : IRequestHandler<AddCategoryCommand, Gui
         var category = new Category(request.Name, request.CreatedById);
 
         await _unitOfWork.Categories.AddAsync(category, ct);
+        // Один SaveChanges на команду, чтобы создание категории было атомарным
         await _unitOfWork.SaveChangesAsync(ct);
 
         return category.Id;

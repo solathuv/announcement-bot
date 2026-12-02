@@ -23,12 +23,16 @@ public class AuthorizationMiddleware : IBotMiddleware
         var chatId = update.Message?.Chat.Id ?? update.CallbackQuery?.Message?.Chat.Id;
         var userId = update.Message?.From?.Id ?? update.CallbackQuery?.From?.Id;
 
+        // Middleware работает до роутинга и не знает выбранную команду,
+        // поэтому права проверяются по тексту сообщения
         if (text is null || userId is null)
         {
             await next();
             return;
         }
 
+        // /start нужен новым пользователям, /cancel — единственный выход из FSM без прав,
+        // иначе пользователь не сможет ни зарегистрироваться, ни прервать начатый сценарий
         if (text.StartsWith("/start") || text.StartsWith("/cancel"))
         {
             await next();
@@ -39,6 +43,7 @@ public class AuthorizationMiddleware : IBotMiddleware
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var user = await unitOfWork.Users.GetByIdAsync(userId.Value, ct);
 
+        // Если пользователь ещё не создан, проверять нечего — пусть решение примет обработчик команды
         if (user is null)
         {
             await next();
@@ -57,6 +62,8 @@ public class AuthorizationMiddleware : IBotMiddleware
             "/list_category", "/add_category", "/update_category", "/remove_category"
         };
 
+        // Списки продублированы здесь, а не взяты из команд: middleware не должен зависеть от их регистрации,
+        // иначе можно случайно пропустить новую команду без проверки прав
         if (adminCommands.Any(c => text.StartsWith(c)) && user.Role == UserRole.User)
         {
             await _bot.SendMessage(chatId!, "⛔ У вас нет прав для этой команды.", cancellationToken: ct);

@@ -1,3 +1,5 @@
+using AnnouncementBot.Application.Common;
+using AnnouncementBot.Domain.Entities;
 using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Infrastructure.Configuration;
@@ -17,7 +19,12 @@ public class AnnouncementDeliveryWorker : BackgroundService
     private readonly ITelegramBotClient _botClient;
     private readonly ILogger<AnnouncementDeliveryWorker> _logger;
     private const int MaxRetryCount = 3;
+    // Пачка ограничивает время удержания аренды и позволяет нескольким экземплярам делить очередь
+    private const int ClaimBatchSize = 100;
+    // Аренда должна переживать обработку пачки, но не задерживать восстановление после падения процесса
+    private static readonly TimeSpan LockLease = TimeSpan.FromMinutes(30);
     private readonly TimeSpan Interval;
+    // Флаг нужен, чтобы сообщение о восстановлении сети писалось один раз, а не на каждую успешную отправку
     private bool _wasNetworkDown = false;
 
     public AnnouncementDeliveryWorker(
@@ -31,6 +38,7 @@ public class AnnouncementDeliveryWorker : BackgroundService
         _logger = logger;
 
         var minutes = int.TryParse(botOptions.Value.SenderInterval, out var interval) ? interval : 3;
+        // Некорректный интервал в конфиге не должен ломать старт, поэтому берётся безопасное значение по умолчанию
         Interval = TimeSpan.FromMinutes(minutes);
     }
 
@@ -44,9 +52,15 @@ public class AnnouncementDeliveryWorker : BackgroundService
             {
                 await ProcessDeliveryQueueAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                // Штатная остановка приложения не должна выглядеть как критический сбой
+                break;
+            }
             catch (Exception ex)
             {
-                _logger.LogError("[ОШИБКА] Критический сбой в цикле рассылки | {Message}", ex.Message);
+                // Ошибка одного цикла не должна убивать воркер: следующий запуск повторит обработку очереди
+                _logger.LogError(ex, "[ОШИБКА] Критический сбой в цикле рассылки");
             }
 
             _logger.LogInformation("[СИСТЕМА] Ожидание следующего цикла | Интервал: {Minutes} мин [{Time}].", Interval.TotalMinutes, (DateTime.UtcNow + Interval));
@@ -58,20 +72,43 @@ public class AnnouncementDeliveryWorker : BackgroundService
     {
         _logger.LogInformation("[СИСТЕМА] Запуск обработки очереди рассылки | Время: {Time}", DateTime.UtcNow);
 
-        using var scope = _serviceProvider.CreateScope();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        // Время старта цикла отсекает записи, которые уже пытались отправить: иначе сетевые ошибки зациклят обработку
+        var cycleStartedAt = DateTime.UtcNow;
+        var processedAny = false;
 
-        var pendingDeliveries = await unitOfWork.DeliveryStatuses.GetPendingOrFailedAsync(MaxRetryCount, ct);
-
-        if (!pendingDeliveries.Any())
+        while (!ct.IsCancellationRequested)
         {
-            _logger.LogInformation("[СИСТЕМА] Очередь рассылки пуста | Нет доставок для обработки.");
-            return;
+            using var scope = _serviceProvider.CreateScope();
+            // Scope на пачку: после SaveChanges сущности остаются в трекере, новый scope не даёт ему расти
+            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+            var pendingDeliveries = await unitOfWork.DeliveryStatuses.ClaimBatchAsync(
+                MaxRetryCount, LockLease, ClaimBatchSize, cycleStartedAt, ct);
+
+            if (pendingDeliveries.Count == 0)
+            {
+                if (!processedAny)
+                    _logger.LogInformation("[СИСТЕМА] Нет доступных доставок | Очередь пуста или записи уже захвачены.");
+                break;
+            }
+
+            processedAny = true;
+            _logger.LogInformation("[СИСТЕМА] Захвачена пачка доставок | Количество: {Count}", pendingDeliveries.Count);
+
+            await ProcessBatchAsync(unitOfWork, pendingDeliveries, ct);
         }
 
-        _logger.LogInformation("[СИСТЕМА] Найдено записей для отправки | Количество: {Count}", pendingDeliveries.Count);
+        if (processedAny)
+            _logger.LogInformation("[СИСТЕМА] Обработка очереди завершена | Все доступные доставки обработаны.");
+    }
 
+    private async Task ProcessBatchAsync(
+        IUnitOfWork unitOfWork,
+        IReadOnlyList<DeliveryStatus> pendingDeliveries,
+        CancellationToken ct)
+    {
         var announcementIds = pendingDeliveries.Select(d => d.AnnouncementId).Distinct().ToList();
+        // Объявления и категории грузятся один раз на пачку и кэшируются в словарях, чтобы не делать запрос на каждую доставку
         var allAnnouncements = await unitOfWork.Announcements.GetAllAsync(ct);
         var announcementsCache = allAnnouncements
             .Where(a => announcementIds.Contains(a.Id))
@@ -87,15 +124,14 @@ public class AnnouncementDeliveryWorker : BackgroundService
             .Where(c => categoryIds.Contains(c.Id))
             .ToDictionary(c => c.Id);
 
-        bool hadNetworkErrorInBatch = false;
-
         foreach (var delivery in pendingDeliveries)
         {
             if (!announcementsCache.TryGetValue(delivery.AnnouncementId, out var announcement))
             {
+                // Объявление могли удалить после постановки в очередь: помечаем доставку, чтобы не пытаться снова
                 _logger.LogWarning("[ПРЕДУПРЕЖДЕНИЕ] Объявление не найдено | ID: {Id} | Доставка отменена.", delivery.AnnouncementId);
                 delivery.MarkAsFailed(DeliveryErrorStatus.NotFound);
-                await unitOfWork.DeliveryStatuses.UpdateAsync(delivery, ct);
+                await SaveDeliveryAsync(unitOfWork, delivery);
                 continue;
             }
 
@@ -107,7 +143,7 @@ public class AnnouncementDeliveryWorker : BackgroundService
             {
                 await _botClient.SendMessage(
                     chatId: delivery.UserId,
-                    text: $"📢 <b>{categoryName}</b>\n\n{announcement.Text}",
+                    text: $"📢 <b>{HtmlText.Escape(categoryName)}</b>\n\n{HtmlText.Escape(announcement.Text)}",
                     parseMode: ParseMode.Html,
                     cancellationToken: ct);
 
@@ -118,10 +154,10 @@ public class AnnouncementDeliveryWorker : BackgroundService
                 }
 
                 delivery.MarkAsSent();
-                await unitOfWork.DeliveryStatuses.UpdateAsync(delivery, ct);
             }
             catch (ApiRequestException apiEx)
             {
+                // Код Telegram приводится к доменному статусу, чтобы по БД можно было понять причину отказа без парсинга текста
                 var errorStatus = apiEx.ErrorCode switch
                 {
                     400 => DeliveryErrorStatus.BadRequest,
@@ -138,33 +174,45 @@ public class AnnouncementDeliveryWorker : BackgroundService
                     apiEx.ErrorCode, delivery.UserId, apiEx.Message);
 
                 delivery.MarkAsFailed(errorStatus);
-                await unitOfWork.DeliveryStatuses.UpdateAsync(delivery, ct);
             }
             catch (RequestException requestEx)
             {
                 _logger.LogError("[СБОЙ СОЕДИНЕНИЯ] Ошибка сети при отправке | Пользователь: {UserId} | Текст: {Message}",
                     delivery.UserId, requestEx.Message);
 
-                hadNetworkErrorInBatch = true;
+                // Сетевой сбой не вина получателя, поэтому попытку повторят в следующем цикле без сжигания лимита
+                _wasNetworkDown = true;
                 delivery.MarkAsFailed(DeliveryErrorStatus.NetworkError);
-                await unitOfWork.DeliveryStatuses.UpdateAsync(delivery, ct);
             }
-            catch (TaskCanceledException)
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
             {
                 _logger.LogError("[СБОЙ СОЕДИНЕНИЯ] Таймаут операции SendMessage | Пользователь: {UserId}", delivery.UserId);
 
-                hadNetworkErrorInBatch = true;
+                _wasNetworkDown = true;
                 delivery.MarkAsFailed(DeliveryErrorStatus.NetworkError);
-                await unitOfWork.DeliveryStatuses.UpdateAsync(delivery, ct);
             }
 
+            // Статус фиксируется сразу после каждой доставки: при падении процесса не придётся повторять уже отправленные
+            // Полностью исключить дубль нельзя, но окно между отправкой и записью сокращается до одной транзакции
+            await SaveDeliveryAsync(unitOfWork, delivery);
+
+            // Пауза между отправками снижает риск упереться в лимиты Telegram при большой аудитории
             await Task.Delay(50, ct);
         }
+    }
 
-        if (hadNetworkErrorInBatch)
-            _wasNetworkDown = true;
-
-        await unitOfWork.SaveChangesAsync(ct);
-        _logger.LogInformation("[СИСТЕМА] Обработка пачки завершена | Изменения сохранены в БД.");
+    private async Task SaveDeliveryAsync(IUnitOfWork unitOfWork, DeliveryStatus delivery)
+    {
+        try
+        {
+            // Неотменяемый токен нужен, чтобы штатная остановка приложения не потеряла уже отправленное сообщение
+            await unitOfWork.SaveChangesAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[ОШИБКА] Не удалось сохранить статус доставки | ID: {Id}", delivery.Id);
+            // Без сохранения нельзя продолжать: следующие отправки увеличат число возможных дублей
+            throw;
+        }
     }
 }

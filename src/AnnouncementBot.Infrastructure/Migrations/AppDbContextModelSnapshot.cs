@@ -47,7 +47,9 @@ namespace AnnouncementBot.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Details")
-                        .HasColumnType("text");
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<long>("RequesterId")
                         .HasColumnType("bigint");
@@ -75,6 +77,8 @@ namespace AnnouncementBot.Infrastructure.Migrations
 
                     b.HasIndex("TargetId");
 
+                    b.HasIndex("Status", "CreatedAt");
+
                     b.ToTable("AdminRequests", (string)null);
                 });
 
@@ -98,11 +102,14 @@ namespace AnnouncementBot.Infrastructure.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("CreatedById");
 
@@ -126,7 +133,8 @@ namespace AnnouncementBot.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Details")
-                        .HasColumnType("text");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("EntityId")
                         .IsRequired()
@@ -190,6 +198,12 @@ namespace AnnouncementBot.Infrastructure.Migrations
                     b.Property<DateTime?>("LastAttemptAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("LockToken")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("RetryCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -209,6 +223,8 @@ namespace AnnouncementBot.Infrastructure.Migrations
                     b.HasIndex("AnnouncementId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("Status", "RetryCount", "LockedUntil");
 
                     b.ToTable("DeliveryStatuses", (string)null);
                 });
@@ -250,7 +266,8 @@ namespace AnnouncementBot.Infrastructure.Migrations
 
                     b.Property<string>("Text")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.HasKey("Id");
 

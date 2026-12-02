@@ -2,8 +2,12 @@
 
 public class ConversationStateStorage
 {
+    // Состояние держится в памяти процесса: диалоги короткие, а переживать рестарт им не нужно —
+    // после перезапуска пользователь просто начнёт сценарий заново
     private readonly Dictionary<long, IConversationState> _states = new();
 
+    // Ключ — userId, а не chatId: у одного человека может быть несколько чатов,
+    // но незавершённый диалог должен быть один
     public void Set(long userId, IConversationState state)
         => _states[userId] = state;
 

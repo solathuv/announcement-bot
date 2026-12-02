@@ -1,8 +1,11 @@
-﻿using FluentValidation;
-using AnnouncementBot.Application.Commands.AdminRequests;
+﻿using AnnouncementBot.Application.Commands.AdminRequests;
+using AnnouncementBot.Application.Common.Validation;
+using AnnouncementBot.Domain.Constraints;
+using FluentValidation;
 
 namespace AnnouncementBot.Application.Validators;
 
+// CategoryName проверяется только при одобрении: при отклонении он не используется
 public class HandleAdminRequestCommandValidator : AbstractValidator<HandleAdminRequestCommand>
 {
     public HandleAdminRequestCommandValidator()
@@ -16,8 +19,9 @@ public class HandleAdminRequestCommandValidator : AbstractValidator<HandleAdminR
         When(x => x.IsApproved && x.CategoryName != null, () =>
         {
             RuleFor(x => x.CategoryName)
-                .NotEmpty().WithMessage("Название категории не может быть пустым.")
-                .MaximumLength(100).WithMessage("Название категории слишком длинное.");
+                .NotBlank().WithMessage("Название категории не может быть пустым.")
+                .MaximumLength(FieldLimits.CategoryNameMaxLength)
+                .WithMessage($"Название категории слишком длинное (макс. {FieldLimits.CategoryNameMaxLength} символов).");
         });
     }
 }

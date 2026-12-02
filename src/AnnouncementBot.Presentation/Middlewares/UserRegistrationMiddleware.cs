@@ -15,10 +15,13 @@ public class UserRegistrationMiddleware : IBotMiddleware
 
     public async Task InvokeAsync(Update update, Func<Task> next, CancellationToken ct)
     {
+        // Пользователь создаётся/обновляется до авторизации: далее роль берётся из БД,
+        // поэтому запись должна существовать даже для первого обращения
         var telegramUser = update.Message?.From ?? update.CallbackQuery?.From;
 
         if (telegramUser is not null)
         {
+            // Метод идемпотентен: повторный вызов только актуализирует username
             await _mediator.Send(new EnsureUserExistsCommand(
                 telegramUser.Id,
                 telegramUser.Username), ct);

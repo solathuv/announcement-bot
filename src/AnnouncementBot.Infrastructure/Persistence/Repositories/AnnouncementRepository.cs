@@ -22,16 +22,19 @@ public class AnnouncementRepository : IAnnouncementRepository
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Announcement>> GetByAdminIdAsync(long adminId, CancellationToken ct = default)
+        // Выборка по автору нужна для ограничения видимости: админ видит только свои объявления, а не все подряд
         => await _context.Announcements
             .Where(a => a.CreatedById == adminId)
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Announcement>> GetAllAsync(CancellationToken ct = default)
+        // Include обязателен: ленивая загрузка не включена, без него коллекция статусов осталась бы пустой
         => await _context.Announcements
         .Include(a => a.DeliveryStatuses)
         .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Announcement>> GetOlderThanAsync(DateTime date, CancellationToken ct = default)
+        // Статусы доставки здесь не подгружаются: записи нужны только для массового удаления, граф объектов не нужен
         => await _context.Announcements
             .Where(a => a.CreatedAt < date)
             .ToListAsync(ct);

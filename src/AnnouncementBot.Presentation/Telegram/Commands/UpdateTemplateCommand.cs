@@ -26,6 +26,7 @@ public class UpdateTemplateCommand : IBotCommand
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // Выбираем только шаблоны текущего администратора: изменять чужие шаблоны нельзя
         var templates = await unitOfWork.Templates.GetByAdminIdAsync(userId, ct);
 
         if (!templates.Any())
@@ -34,6 +35,7 @@ public class UpdateTemplateCommand : IBotCommand
             return;
         }
 
+        // Формат tpl_upd:{templateId} разбирает TemplateCallbackHandler
         var buttons = templates
             .Select(t => new[] { InlineKeyboardButton.WithCallbackData(t.Name, $"tpl_upd:{t.Id}") })
             .ToList();

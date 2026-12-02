@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/appsettings.json
+**/appsettings.*.json
+.git/
+.idea/
+.vs/
+TestResults/

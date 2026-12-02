@@ -3,10 +3,12 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace AnnouncementBot.Presentation.Telegram.Keyboards;
 
+// Меню собирается по роли, чтобы пользователь не видел команды, которые ему всё равно запрещены
 public static class ReplyKeyboards
 {
     public static ReplyKeyboardMarkup GetMainKeyboard(UserRole role)
     {
+        // Неизвестная роль — ошибка конфигурации: безопаснее упасть, чем показать лишние команды
         switch (role)
         {
             case UserRole.User:
@@ -19,8 +21,10 @@ public static class ReplyKeyboards
                 throw new ArgumentOutOfRangeException(nameof(role), role, null);
         }
     }
+    // Пользовательское меню без административных разделов
     private static ReplyKeyboardMarkup GetUserMainMenu()
     {
+        // ResizeKeyboard и IsPersistent применяются во всех меню: клавиатура компактная и не скрывается
         return new ReplyKeyboardMarkup(new[]
         {
             new[] { new KeyboardButton("/profile"), new KeyboardButton("/subscribe") },
@@ -32,6 +36,7 @@ public static class ReplyKeyboards
         };
     }
 
+    // Админ видит шаблоны и рассылки, но не управление категориями и администраторами
     private static ReplyKeyboardMarkup GetAdminMainMenu()
     {
         return new ReplyKeyboardMarkup(new[]
@@ -47,6 +52,7 @@ public static class ReplyKeyboards
         };
     }
 
+    // SuperAdmin получает полный набор, включая управление доступами
     private static ReplyKeyboardMarkup GetSuperAdminMainMenu()
     {
         return new ReplyKeyboardMarkup(new[]

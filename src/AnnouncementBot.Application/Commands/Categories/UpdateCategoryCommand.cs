@@ -35,6 +35,7 @@ public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryComman
 
         if (!string.Equals(category.Name, request.NewName, StringComparison.Ordinal))
         {
+            // Конфликт имён проверяем только при реальном переименовании, иначе сохранение той же категории падало бы
             var nameExists = await _unitOfWork.Categories.ExistsAsync(request.NewName, ct);
 
             if (nameExists)
@@ -44,6 +45,7 @@ public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryComman
         category.UpdateName(request.NewName);
 
         await _unitOfWork.Categories.UpdateAsync(category, ct);
+        // Один SaveChanges фиксирует переименование целиком
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Unit.Value;

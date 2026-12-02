@@ -1,6 +1,8 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Callbacks.Interfaces;
 using AnnouncementBot.Presentation.Telegram.FSM;
 using AnnouncementBot.Presentation.Telegram.FSM.States;
+using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
@@ -14,13 +16,19 @@ public class MakeAnnouncementCallbackHandler : ICallbackHandler
 {
     private readonly ConversationStateStorage _stateStorage;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly CallbackAuthorizationService _authorization;
 
-    public MakeAnnouncementCallbackHandler(ConversationStateStorage stateStorage, IServiceScopeFactory scopeFactory)
+    public MakeAnnouncementCallbackHandler(
+        ConversationStateStorage stateStorage,
+        IServiceScopeFactory scopeFactory,
+        CallbackAuthorizationService authorization)
     {
         _stateStorage = stateStorage;
         _scopeFactory = scopeFactory;
+        _authorization = authorization;
     }
 
+    // Шаги создания объявления помечены префиксами ann_, по ним и выбирается обработчик
     public bool CanHandle(string callbackData) =>
         callbackData.StartsWith("ann_cat:") ||
         callbackData.StartsWith("ann_tpl:") ||
@@ -28,6 +36,10 @@ public class MakeAnnouncementCallbackHandler : ICallbackHandler
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Объявления создают только администраторы и выше: UserRole.Admin пропускает и SuperAdmin
+        if (!await _authorization.HasRoleAsync(bot, callbackQuery, UserRole.Admin, ct))
+            return;
+
         var data = callbackQuery.Data!;
         var userId = callbackQuery.From.Id;
         var chatId = callbackQuery.Message!.Chat.Id;
@@ -98,7 +110,7 @@ public class MakeAnnouncementCallbackHandler : ICallbackHandler
             await bot.EditMessageReplyMarkup(chatId, messageId, replyMarkup: null, cancellationToken: ct);
             await bot.SendMessage(
                 chatId: chatId,
-                text: $"📝 <b>Текст шаблона:</b>\n{templateText}",
+                text: $"📝 <b>Текст шаблона:</b>\n{HtmlText.Escape(templateText)}",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
             await fillState.AdvanceDialogueAsync(bot, chatId, userId, ct);

@@ -9,6 +9,7 @@ public record ChangeUserRoleCommand(long UserId, UserRole Role, long ActorId = 0
     : IRequest<Unit>, IAuditableRequest
 {
     long IAuditableRequest.ActorId => ActorId;
+    // Имя действия зависит от новой роли, чтобы журнал различал назначение и снятие
     public string ActionName => Role == UserRole.Admin ? "AdminAppointed" : "AdminRemoved";
     public string EntityName => "User";
     public string? Details => $"NewRole: {Role}";
@@ -34,6 +35,7 @@ public class ChangeUserRoleCommandHandler : IRequestHandler<ChangeUserRoleComman
         user.ChangeRole(request.Role);
 
         await _unitOfWork.Users.UpdateAsync(user, ct);
+        // Один SaveChanges фиксирует смену роли, чтобы аудит ссылался на сохранённое состояние
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Unit.Value;

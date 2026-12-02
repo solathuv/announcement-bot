@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.Templates;
+using AnnouncementBot.Application.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
@@ -36,12 +37,14 @@ public class AddTemplateState : IConversationState
 
         if (_step == Step.WaitingName)
         {
+            // Переход внутри одного состояния вместо создания нового: данные первого шага
+            // сохраняются в поле и не теряются между апдейтами
             _name = input;
             _step = Step.WaitingText;
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"📝 Название: <b>{_name}</b>\n\nТеперь введите текст шаблона.\nДля переменных используйте фигурные скобки: <code>{{Имя}}</code>, <code>{{Дата}}</code>\n\nДля отмены введите /cancel",
+                $"📝 Название: <b>{HtmlText.Escape(_name)}</b>\n\nТеперь введите текст шаблона.\nДля переменных используйте фигурные скобки: <code>{{Имя}}</code>, <code>{{Дата}}</code>\n\nДля отмены введите /cancel",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
 
@@ -53,12 +56,13 @@ public class AddTemplateState : IConversationState
 
         try
         {
+            // Шаг завершён — состояние удаляется безусловно, чтобы не застрять в диалоге после ошибки
             var id = await mediator.Send(new AddTemplateCommand(_name, input, _userId), ct);
             _stateStorage.Clear(_userId);
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"✅ Шаблон <b>\"{_name}\"</b> создан.\nID: <code>{id}</code>",
+                $"✅ Шаблон <b>\"{HtmlText.Escape(_name)}\"</b> создан.\nID: <code>{id}</code>",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
         }

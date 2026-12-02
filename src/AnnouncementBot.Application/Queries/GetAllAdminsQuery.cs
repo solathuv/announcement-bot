@@ -18,6 +18,7 @@ public class GetAllAdminsQueryHandler : IRequestHandler<GetAllAdminsQuery, IRead
     public async Task<IReadOnlyList<AdminDto>> Handle(GetAllAdminsQuery request, CancellationToken ct)
     {
         var admins = await _unitOfWork.Users.GetAllAdminsAsync(ct);
+        // Проекция в DTO на выходе: Domain-сущности не покидают слой Application
         return admins.Select(a => new AdminDto(a.Id, a.UserName, a.Role)).ToList();
     }
 }

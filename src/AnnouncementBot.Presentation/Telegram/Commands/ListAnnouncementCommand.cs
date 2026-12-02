@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Domain.Enums;
@@ -33,12 +34,14 @@ public class ListAnnouncementCommand : IBotCommand
         IReadOnlyList<Domain.Entities.Announcement> announcements;
         IReadOnlyList<Domain.Entities.Category> allCategories;
 
+        // Статистику доставки видят только администраторы: обычному пользователю она не нужна
         if (user.Role == UserRole.SuperAdmin)
         {
             showStatistic = true;
             announcements = await unitOfWork.Announcements.GetAllAsync(ct);
             allCategories = await unitOfWork.Categories.GetAllAsync(ct);
         }
+        // Администратор видит объявления только своих категорий — доступ ограничивается на уровне выборки
         else if (user.Role == UserRole.Admin)
         {
             showStatistic = true;
@@ -51,10 +54,12 @@ public class ListAnnouncementCommand : IBotCommand
         }
         else
         {
+            // Обычный пользователь получает только объявления, автором которых является он сам
             announcements = await unitOfWork.Announcements.GetByAdminIdAsync(userId, ct);
             allCategories = await unitOfWork.Categories.GetAllAsync(ct);
         }
 
+        // Ограничиваем выдачу последними 10, чтобы уложиться в лимит длины сообщения Telegram
         var recent = announcements
             .OrderByDescending(a => a.CreatedAt)
             .Take(10)
@@ -74,6 +79,7 @@ public class ListAnnouncementCommand : IBotCommand
         var responseText = "📬 <b>Последние объявления:</b>\n\n";
         foreach (var ann in recent)
         {
+            // Категорию могли удалить, но объявление осталось — подписываем его явно
             var categoryName = ann.CategoryId.HasValue && categoryMap.TryGetValue(ann.CategoryId.Value, out var name)
                 ? name
                 : "Удалённая категория";
@@ -83,10 +89,10 @@ public class ListAnnouncementCommand : IBotCommand
             var pendingCount = ann.DeliveryStatuses.Count(x => x.Status == DeliverySentStatus.Pending);
 
             responseText +=
-                $"📁 {categoryName}\n" +
+                $"📁 {HtmlText.Escape(categoryName)}\n" +
                 $"📅 {ann.CreatedAt:dd.MM.yyyy HH:mm}\n\n" +
                 (showStatistic ? $"📊 <b>Статистика:</b>\n✅ {successCount} | ❌ {failedCount} | ⏳ {pendingCount}\n\n" : string.Empty) +
-                $"{ann.Text}\n" +
+                $"{HtmlText.Escape(ann.Text)}\n" +
                 $"──────────────\n\n";
         }
 

@@ -17,6 +17,7 @@ public class GetPendingAdminRequestsQueryHandler : IRequestHandler<GetPendingAdm
 
     public async Task<IReadOnlyList<PendingRequestDto>> Handle(GetPendingAdminRequestsQuery request, CancellationToken ct)
     {
+        // Лимит по умолчанию ограничивает выдачу, чтобы список заявок не разросся в UI
         var pendingRequests = await _unitOfWork.AdminRequests.GetPendingAsync(request.Limit, ct);
 
         return pendingRequests.Select(r => new PendingRequestDto(

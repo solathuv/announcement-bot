@@ -22,10 +22,12 @@ public class RemoveAdminCommand : IBotCommand
 
     public async Task ExecuteAsync(ITelegramBotClient bot, Message message, CancellationToken ct)
     {
+        // Команда доступна только SuperAdmin — роль проверяет AuthorizationMiddleware, а не сам обработчик
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var admins = await unitOfWork.Users.GetAllAdminsAsync(ct);
+        // SuperAdmin исключаем, чтобы нельзя было снять высшую роль этой командой
         var regularAdmins = admins.Where(a => a.Role == UserRole.Admin).ToList();
 
         if (!regularAdmins.Any())
@@ -34,6 +36,7 @@ public class RemoveAdminCommand : IBotCommand
             return;
         }
 
+        // Префикс adm_del_sel открывает подтверждение, а понижение роли выполняет AdminRemoveCallbackHandler
         var buttons = regularAdmins
             .Select(a =>
             {

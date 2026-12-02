@@ -20,6 +20,7 @@ public class GetCategoriesWithSubscriptionQueryHandler : IRequestHandler<GetCate
         var categories = await _unitOfWork.Categories.GetAllAsync(ct);
 
         var userSubscriptions = await _unitOfWork.Subscriptions.GetByUserIdAsync(request.UserId, ct);
+        // HashSet ускоряет проверку подписки и убирает возможные дубликаты CategoryId
         var subscribedCategoryIds = userSubscriptions.Select(s => s.CategoryId).ToHashSet();
 
         return categories.Select(c => new CategorySubscriptionDto(

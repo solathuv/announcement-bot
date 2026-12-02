@@ -22,12 +22,15 @@ public class StartCommand : IBotCommand
 
     public async Task ExecuteAsync(ITelegramBotClient bot, Message message, CancellationToken ct)
     {
+        // ID берём из message.From: chat.Id может быть общим для всех участников группового чата
         var userId = message.From!.Id;
 
+        // Отдельный scope на одну команду, чтобы UnitOfWork не жил дольше обработки запроса
         using var scope = _scopeFactory.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var user = await unitOfWork.Users.GetByIdAsync(userId, ct);
 
+        // Меню строится по роли, иначе пользователь увидит пункты, к которым у него нет доступа
         ReplyKeyboardMarkup mainMenuKeyboard = ReplyKeyboards.GetMainKeyboard(user!.Role);
         var welcomeText = "👋 Добро пожаловать в Бот объявлений!";
 

@@ -32,11 +32,13 @@ public class CreateAdminRequestCommandHandler : IRequestHandler<CreateAdminReque
 
     public async Task<Guid> Handle(CreateAdminRequestCommand request, CancellationToken ct)
     {
+        // Для переназначения TargetId обязателен, поэтому проверка зависит от типа заявки
         if (request.RequestType == AdminRequestType.Reassignment)
         {
             if (request.TargetId is null)
                 throw new ArgumentException("Для переназначения необходимо указать целевого пользователя.");
 
+            // Существование пользователя проверяет handler: валидатор не ходит в БД
             var targetUserExists = await _unitOfWork.Users.ExistsAsync(request.TargetId.Value, ct);
             if (!targetUserExists)
                 throw new KeyNotFoundException($"Целевой пользователь с ID {request.TargetId} не найден.");
@@ -49,6 +51,7 @@ public class CreateAdminRequestCommandHandler : IRequestHandler<CreateAdminReque
             request.Reason);
 
         await _unitOfWork.AdminRequests.AddAsync(adminRequest, ct);
+        // Один SaveChanges фиксирует заявку до возврата ID для аудита
         await _unitOfWork.SaveChangesAsync(ct);
 
         return adminRequest.Id;

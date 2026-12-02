@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.Templates;
+using AnnouncementBot.Application.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
@@ -9,6 +10,7 @@ namespace AnnouncementBot.Presentation.Telegram.FSM.States;
 
 public class UpdateTemplateState : IConversationState
 {
+    // Два шага разделяют имя и текст, чтобы можно было изменить только одно поле
     private enum Step { WaitingName, WaitingText }
 
     private readonly Guid _templateId;
@@ -39,6 +41,7 @@ public class UpdateTemplateState : IConversationState
             await bot.SendMessage(message.Chat.Id, "⚠️ Введите корректное текстовое значение.", cancellationToken: ct);
             return;
         }
+        // /skip означает «оставить поле без изменений»: null не дойдёт до команды как новое значение
         if(input == "/skip")
         {
             input = null;
@@ -46,21 +49,24 @@ public class UpdateTemplateState : IConversationState
 
         if (_step == Step.WaitingName)
         {
+            // Имя запоминаем до следующего сообщения — команда выполнится только после ввода текста
             _newName = input;
             _step = Step.WaitingText;
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"📝 Новое название: <b>{_newName}</b>\n\nТеперь введите новый текст шаблона:\nДля пропуска изменения введите /skip\n\nДля отмены введите /cancel",
+                $"📝 Новое название: <b>{HtmlText.Escape(_newName)}</b>\n\nТеперь введите новый текст шаблона:\nДля пропуска изменения введите /skip\n\nДля отмены введите /cancel",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
 
             return;
         }
 
+        // Scope на одно сообщение: состояние диалога живёт дольше scoped-зависимостей
         using var scope = _scopeFactory.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
+        // Диалог завершается в любом исходе, поэтому состояние очищается и при ошибке
         try
         {
             await mediator.Send(new UpdateTemplateCommand(_templateId, _newName, input, _userId), ct);

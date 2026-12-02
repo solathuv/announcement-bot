@@ -25,6 +25,7 @@ public class RemoveCategoryCommandHandler : IRequestHandler<RemoveCategoryComman
 
     public async Task<Unit> Handle(RemoveCategoryCommand request, CancellationToken ct)
     {
+        // Существование проверяем заранее, чтобы вернуть понятную ошибку вместо молчаливого удаления
         var category = await _unitOfWork.Categories.GetByIdAsync(request.CategoryId, ct);
 
         if (category is null)

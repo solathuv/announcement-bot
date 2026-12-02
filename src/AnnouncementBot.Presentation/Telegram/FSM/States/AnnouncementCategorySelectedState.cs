@@ -5,6 +5,8 @@ namespace AnnouncementBot.Presentation.Telegram.FSM.States;
 
 public class AnnouncementCategorySelectedState : IConversationState
 {
+    // Категория сохраняется в состоянии, чтобы после выбора кнопкой дождаться выбора шаблона
+    // и не потерять контекст, если пользователь вместо нажатия напишет текст
     public Guid CategoryId { get; }
 
     public AnnouncementCategorySelectedState(Guid categoryId)

@@ -33,8 +33,10 @@ public class AdminRequestCommand : IBotCommand
 
         if (user is null) return;
 
+        // Тип заявки зависит от роли: администратор просит переназначение, остальные — назначение
         switch (user.Role)
         {
+            // SuperAdmin уже имеет максимальные права, поэтому заявка ему не нужна
             case UserRole.SuperAdmin:
                 await bot.SendMessage(
                     message.Chat.Id,
@@ -43,6 +45,7 @@ public class AdminRequestCommand : IBotCommand
                 return;
 
             case UserRole.Admin:
+                // Черновик заявки хранится по userId, чтобы FSM продолжил диалог именно этого пользователя
                 _stateStorage.Set(userId, new AdminRequestState(
                     AdminRequestType.Reassignment, userId, _stateStorage, _scopeFactory));
 

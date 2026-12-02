@@ -10,10 +10,18 @@ out/
 *.userprefs
 
 # Конфигурация с секретами — не коммитить
+**/appsettings.json
 **/appsettings.*.json
-# Исключение — example-файл коммитим
+# Исключение — только example-файл без реальных значений
 !**/appsettings.example.json
-!**/appsettings.json
+
+# Секреты Docker
+.env
+docker-compose.override.yml
+
+# Артефакты тестов
+TestResults/
+*.trx
 
 # EF Core
 *.db

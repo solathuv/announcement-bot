@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.Categories;
+using AnnouncementBot.Application.Common;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot;
@@ -7,6 +8,7 @@ using Telegram.Bot.Types.Enums;
 
 namespace AnnouncementBot.Presentation.Telegram.FSM.States;
 
+// Состояние ведёт диалог переименования: запоминает категорию и автора, чтобы следующий текст не потерялся между update
 public class UpdateCategoryState : IConversationState
 {
     private readonly Guid _categoryId;
@@ -30,15 +32,18 @@ public class UpdateCategoryState : IConversationState
     {
         var newName = message.Text?.Trim();
 
+        // Пустой ввод и команды не считаем новым именем, иначе /cancel переименует категорию
         if (string.IsNullOrWhiteSpace(newName) || newName.StartsWith('/'))
         {
             await bot.SendMessage(message.Chat.Id, "⚠️ Введите корректное название.\n\nДля отмены введите /cancel", cancellationToken: ct);
             return;
         }
 
+        // Scope на одно сообщение: FSM-состояние живёт дольше scoped-зависимостей
         using var scope = _scopeFactory.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
+        // Состояние очищается в любом исходе, иначе пользователь застрянет в этом шаге
         try
         {
             await mediator.Send(new UpdateCategoryCommand(_categoryId, newName, _userId), ct);
@@ -46,7 +51,7 @@ public class UpdateCategoryState : IConversationState
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"✅ Категория переименована в <b>\"{newName}\"</b>.",
+                $"✅ Категория переименована в <b>\"{HtmlText.Escape(newName)}\"</b>.",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
         }

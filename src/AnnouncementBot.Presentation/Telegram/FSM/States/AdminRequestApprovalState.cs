@@ -1,4 +1,5 @@
 using AnnouncementBot.Application.Commands.AdminRequests;
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,6 +42,8 @@ public class AdminRequestApprovalState : IConversationState
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
+        // Заявка перепроверяется перед одобрением: между открытием диалога и вводом категории
+        // её могли отклонить или удалить в другом чате
         var adminRequest = await unitOfWork.AdminRequests.GetByIdAsync(_requestId, ct);
         if (adminRequest is null)
         {
@@ -61,13 +64,14 @@ public class AdminRequestApprovalState : IConversationState
 
             await bot.SendMessage(
                 message.Chat.Id,
-                $"✅ Заявка одобрена. Пользователю назначена категория <b>\"{categoryName}\"</b>.",
+                $"✅ Заявка одобрена. Пользователю назначена категория <b>\"{HtmlText.Escape(categoryName)}\"</b>.",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
 
+            // Заявитель уведомляется отдельно: одобряет супер-админ, а роль получает другой пользователь
             await bot.SendMessage(
                 adminRequest.RequesterId,
-                $"🎉 Ваша заявка одобрена! Вы назначены <b>Администратором</b>.\n\nВам назначена категория: <b>{categoryName}</b>\n\nИспользуйте /start для обновления меню.",
+                $"🎉 Ваша заявка одобрена! Вы назначены <b>Администратором</b>.\n\nВам назначена категория: <b>{HtmlText.Escape(categoryName)}</b>\n\nИспользуйте /start для обновления меню.",
                 parseMode: ParseMode.Html,
                 cancellationToken: ct);
         }

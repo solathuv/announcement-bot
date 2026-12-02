@@ -15,9 +15,11 @@ public class TemplateRepository : ITemplateRepository
     }
 
     public async Task<Template?> GetByIdAsync(Guid id, CancellationToken ct = default)
+        // Возвращается null вместо исключения: вызывающий код сам решает, как реагировать на удалённый шаблон
         => await _context.Templates.FirstOrDefaultAsync(t => t.Id == id, ct);
 
     public async Task<IReadOnlyList<Template>> GetByAdminIdAsync(long adminId, CancellationToken ct = default)
+        // Админ управляет только своими шаблонами, поэтому выборка ограничена автором
         => await _context.Templates
             .Where(t => t.CreatedById == adminId)
             .ToListAsync(ct);

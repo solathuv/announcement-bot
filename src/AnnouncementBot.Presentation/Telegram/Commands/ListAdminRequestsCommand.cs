@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
 using AnnouncementBot.Application.Queries;
 using AnnouncementBot.Domain.Enums;
@@ -26,6 +27,7 @@ public class ListAdminRequestsCommand : IBotCommand
         using var scope = _serviceProvider.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
+        // Через MediatR, чтобы Presentation не фильтровал заявки по статусу самостоятельно
         var requests = await mediator.Send(new GetPendingAdminRequestsQuery(), ct);
 
         if (!requests.Any())
@@ -44,6 +46,7 @@ public class ListAdminRequestsCommand : IBotCommand
             parseMode: ParseMode.Html,
             cancellationToken: ct);
 
+        // Каждая заявка отдельным сообщением, чтобы кнопки решения не перепутались между заявками
         foreach (var req in requests)
         {
             var typeStr = req.Type == AdminRequestType.Assignment
@@ -54,8 +57,9 @@ public class ListAdminRequestsCommand : IBotCommand
                        $"👤 Отправитель: <code>{req.RequesterId}</code>\n" +
                        $"⚙️ Тип: {typeStr}\n" +
                        $"📅 {req.CreatedAt:dd.MM.yyyy HH:mm}\n" +
-                       $"💬 <i>{req.Details}</i>";
+                       $"💬 <i>{HtmlText.Escape(req.Details)}</i>";
 
+            // В callback зашиты решение и ID: только по ID нельзя понять, одобряет SuperAdmin заявку или отклоняет
             var keyboard = new InlineKeyboardMarkup(new[]
             {
                 new[]

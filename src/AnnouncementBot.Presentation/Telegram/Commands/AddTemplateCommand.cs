@@ -23,6 +23,7 @@ public class AddTemplateCommand : IBotCommand
 
     public async Task ExecuteAsync(ITelegramBotClient bot, Message message, CancellationToken ct)
     {
+        // Права проверяет AuthorizationMiddleware, поэтому команда сразу переводит пользователя в FSM
         var userId = message.From!.Id;
         _stateStorage.Set(userId, new AddTemplateState(userId, _stateStorage, _scopeFactory));
 

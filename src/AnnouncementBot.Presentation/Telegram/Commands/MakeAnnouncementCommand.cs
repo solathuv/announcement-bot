@@ -32,6 +32,7 @@ public class MakeAnnouncementCommand : IBotCommand
 
         List<Domain.Entities.Category> categories;
 
+        // SuperAdmin работает со всеми категориями, администратор — только с теми, на которые ему выдан доступ
         if (user.Role == UserRole.SuperAdmin)
         {
             categories = (await unitOfWork.Categories.GetAllAsync(ct)).ToList();
@@ -44,12 +45,14 @@ public class MakeAnnouncementCommand : IBotCommand
             categories = all.Where(c => categoryIds.Contains(c.Id)).ToList();
         }
 
+        // Без доступных категорий продолжать сценарий не имеет смысла
         if (!categories.Any())
         {
             await bot.SendMessage(message.Chat.Id, "❌ Доступные категории отсутствуют.", cancellationToken: ct);
             return;
         }
 
+        // Формат ann_cat:{categoryId} разбирает MakeAnnouncementCallbackHandler на следующем шаге
         var buttons = categories
             .Select(c => new[] { InlineKeyboardButton.WithCallbackData($"📁 {c.Name}", $"ann_cat:{c.Id}") })
             .ToList();

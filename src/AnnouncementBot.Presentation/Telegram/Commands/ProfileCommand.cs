@@ -1,3 +1,4 @@
+using AnnouncementBot.Application.Common;
 using AnnouncementBot.Domain.Enums;
 using AnnouncementBot.Domain.Interfaces;
 using AnnouncementBot.Presentation.Telegram.Commands.Interfaces;
@@ -29,8 +30,10 @@ public class ProfileCommand : IBotCommand
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
 
         var user = await unitOfWork.Users.GetByIdAsync(userId, ct);
+        // Профиля нет, если пользователь ещё не проходил /start, — показывать тогда нечего
         if (user is null) return;
 
+        // Клавиатура зависит от роли, чтобы меню совпадало с реальными правами
         ReplyKeyboardMarkup mainMenuKeyboard = ReplyKeyboards.GetMainKeyboard(user.Role);
         string roleName = user.Role switch
         {
@@ -54,21 +57,23 @@ public class ProfileCommand : IBotCommand
 
                     string subscribeLabel = "📋 <b>Мои подписки:</b>";
                     string subscribeBlock = subscribedCategories.Any()
-                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {c.Name}"))
+                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {HtmlText.Escape(c.Name)}"))
                         : "  Активные подписки отсутствуют";
                     plate = subscribeLabel + "\n" + subscribeBlock;
                     break;
                 }
             case UserRole.Admin:
                 {
+                    // Администратор видит только выданные ему категории, а не весь справочник
                     var accesses = await unitOfWork.AdminCategoryAccesses.GetByAdminIdAsync(userId, ct);
                     var categoryIds = accesses.Select(a => a.CategoryId).ToHashSet();
                     var allCategories = await unitOfWork.Categories.GetAllAsync(ct);
+                    // Сопоставляем ID доступа с актуальным справочником, чтобы удалённые категории не попали в профиль
                     var adminCategories = allCategories.Where(c => categoryIds.Contains(c.Id)).ToList();
 
                     string categoryLabel = "📂 <b>Мои категории:</b>";
                     string categoryBlock = adminCategories.Any()
-                        ? string.Join("\n", adminCategories.Select(c => $"  - {c.Name}"))
+                        ? string.Join("\n", adminCategories.Select(c => $"  - {HtmlText.Escape(c.Name)}"))
                         : "  Назначенные категории отсутствуют";
                     var subscriptions = await unitOfWork.Subscriptions.GetByUserIdAsync(userId, ct);
                     var subscribedIds = subscriptions.Select(s => s.CategoryId).ToHashSet();
@@ -76,7 +81,7 @@ public class ProfileCommand : IBotCommand
 
                     string subscribeLabel = "📋 <b>Мои подписки:</b>";
                     string subscribeBlock = subscribedCategories.Any()
-                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {c.Name}"))
+                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {HtmlText.Escape(c.Name)}"))
                         : "  Активные подписки отсутствуют";
                     plate = categoryLabel + "\n" + categoryBlock + "\n\n" + subscribeLabel + "\n" + subscribeBlock;
                     break;
@@ -90,7 +95,7 @@ public class ProfileCommand : IBotCommand
 
                     string categoryLabel = "📋 <b>Мои подписки:</b>";
                     string categoryBlock = subscribedCategories.Any()
-                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {c.Name}"))
+                        ? string.Join("\n", subscribedCategories.Select(c => $"  - {HtmlText.Escape(c.Name)}"))
                         : "  Активные подписки отсутствуют";
                     plate = categoryLabel + "\n" + categoryBlock;
                     break;
@@ -99,7 +104,7 @@ public class ProfileCommand : IBotCommand
 
         var response = $"👤 <b>Профиль пользователя</b>\n\n" +
                        $"<b>ID:</b> <code>{user.Id}</code>\n" +
-                       $"<b>Аккаунт:</b> @{user.UserName ?? "отсутствует"}\n" +
+                       $"<b>Аккаунт:</b> @{HtmlText.Escape(user.UserName ?? "отсутствует")}\n" +
                        $"<b>Роль:</b> {roleName}\n\n" +
                        $"{plate}";
 

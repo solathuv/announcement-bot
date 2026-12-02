@@ -19,6 +19,7 @@ public class GetAdminCategoriesQueryHandler : IRequestHandler<GetAdminCategories
     {
         var accesses = await _unitOfWork.AdminCategoryAccesses.GetByAdminIdAsync(request.AdminId, ct);
 
+        // Категории читаются по одной: доступы хранят только ID, сами сущности репозиторий не отдаёт
         var result = new List<AdminCategoryDto>();
 
         foreach (var access in accesses)

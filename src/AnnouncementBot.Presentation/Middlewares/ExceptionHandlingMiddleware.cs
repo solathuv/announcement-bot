@@ -17,6 +17,7 @@ public class ExceptionHandlingMiddleware : IBotMiddleware
 
     public async Task InvokeAsync(Update update, Func<Task> next, CancellationToken ct)
     {
+        // Стоит первым в цепочке, чтобы перехватывать сбои всех внутренних middleware и обработчиков
         try
         {
             await next();
@@ -25,6 +26,7 @@ public class ExceptionHandlingMiddleware : IBotMiddleware
         {
             _logger.LogError(ex, "Ошибка при обработке Update {UpdateId}", update.Id);
 
+            // Исключение не пробрасывается: иначе упадёт цикл поллинга и бот перестанет принимать события
             var chatId = update.Message?.Chat.Id ?? update.CallbackQuery?.Message?.Chat.Id;
 
             if (chatId is not null)

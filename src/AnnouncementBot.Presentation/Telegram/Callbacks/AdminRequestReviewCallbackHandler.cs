@@ -16,19 +16,27 @@ public class AdminRequestReviewCallbackHandler : ICallbackHandler
 {
     private readonly ConversationStateStorage _stateStorage;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly CallbackAuthorizationService _authorization;
 
     public AdminRequestReviewCallbackHandler(
         ConversationStateStorage stateStorage,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        CallbackAuthorizationService authorization)
     {
         _stateStorage = stateStorage;
         _scopeFactory = scopeFactory;
+        _authorization = authorization;
     }
 
+    // Формат req_rev:{decision}:{requestId}; по общему префиксу выбирается этот обработчик
     public bool CanHandle(string callbackData) => callbackData.StartsWith("req_rev:");
 
     public async Task HandleAsync(ITelegramBotClient bot, CallbackQuery callbackQuery, CancellationToken ct)
     {
+        // Решение по заявкам принимает только SuperAdmin
+        if (!await _authorization.HasRoleAsync(bot, callbackQuery, UserRole.SuperAdmin, ct))
+            return;
+
         var parts = callbackQuery.Data!.Split(':');
         if (parts.Length < 3 || !Guid.TryParse(parts[2], out var requestId))
         {

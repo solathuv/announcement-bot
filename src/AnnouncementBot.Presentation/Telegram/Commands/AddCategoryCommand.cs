@@ -23,7 +23,9 @@ public class AddCategoryCommand : IBotCommand
 
     public async Task ExecuteAsync(ITelegramBotClient bot, Message message, CancellationToken ct)
     {
+        // Роль не проверяется здесь: доступ ограничивает AuthorizationMiddleware, а команда лишь запускает диалог
         var userId = message.From!.Id;
+        // Состояние привязано к userId, чтобы диалоги разных пользователей не перетирали друг друга
         _stateStorage.Set(userId, new AddCategoryState(userId, _stateStorage, _scopeFactory));
 
         await bot.SendMessage(

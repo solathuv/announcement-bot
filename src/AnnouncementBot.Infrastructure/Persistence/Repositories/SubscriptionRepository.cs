@@ -20,10 +20,12 @@ public class SubscriptionRepository : ISubscriptionRepository
             .ToListAsync(ct);
 
     public async Task<IReadOnlyList<Subscription>> GetByCategoryIdAsync(Guid categoryId, CancellationToken ct = default)
+        // Подписчики категории нужны при рассылке: по ним строится список получателей объявления
         => await _context.Subscriptions
             .Where(s => s.CategoryId == categoryId)
             .ToListAsync(ct);
     public async Task<Subscription?> GetByUserAndCategoryAsync(long userId, Guid categoryId, CancellationToken ct = default)
+        // Точечная выборка по составному ключу используется при отписке, когда нужен сам объект для удаления
         => await _context.Subscriptions
             .FirstOrDefaultAsync(s => s.UserId == userId && s.CategoryId == categoryId, ct);
     public async Task<bool> ExistsAsync(long userId, Guid categoryId, CancellationToken ct = default)

@@ -30,6 +30,7 @@ public class UpdateTemplateCommandHandler : IRequestHandler<UpdateTemplateComman
         if (template is null)
             throw new KeyNotFoundException($"Шаблон с ID {request.TemplateId} не найден.");
 
+        // Пустые поля означают «не менять», поэтому обновление частичное
         if (!string.IsNullOrWhiteSpace(request.NewName))
             template.UpdateName(request.NewName);
 
@@ -37,6 +38,7 @@ public class UpdateTemplateCommandHandler : IRequestHandler<UpdateTemplateComman
             template.UpdateText(request.NewText);
 
         await _unitOfWork.Templates.UpdateAsync(template, ct);
+        // Один SaveChanges фиксирует все изменения шаблона сразу
         await _unitOfWork.SaveChangesAsync(ct);
 
         return Unit.Value;

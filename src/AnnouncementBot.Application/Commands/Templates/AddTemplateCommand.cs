@@ -29,6 +29,7 @@ public class AddTemplateCommandHandler : IRequestHandler<AddTemplateCommand, Gui
         var template = new Template(request.Name, request.Text, request.CreatedById);
 
         await _unitOfWork.Templates.AddAsync(template, ct);
+        // Сохраняем до возврата ID: аудит и вызывающий код должны ссылаться на уже созданную сущность
         await _unitOfWork.SaveChangesAsync(ct);
 
         return template.Id;
